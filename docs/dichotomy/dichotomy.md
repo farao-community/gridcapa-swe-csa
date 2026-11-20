@@ -17,18 +17,19 @@ maximum, then run dichotomy (a bisection-based algorithm) down to the minimum. T
 
 ```mermaid
 flowchart TD
-    A["Import network, CRACs, GLSK"] --> B{"4 CounterTradeRangeActions\nfound in the CRACs?"}
-    B -- no --> B1["Run RAO once on the base-case\n network"] --> Z(["Return Results"])
-    B -- yes --> C["Run RAO on the base-case network\n"]
-    C --> D{"Both borders secure?"}
+    A["Import network, CRACs and GLSK"] --> B{"4 CT range actions<br/>in the CRACs?"}
+    B -- no --> B1["Run RAO once on<br/>the base-case network"]
+    B1 --> Z(["Return results"])
+    B -- yes --> C["Run RAO on the<br/>base-case network"]
+    C --> D{"Both borders<br/>secure?"}
     D -- yes --> Z
-    D -- no --> E["Compute max feasible CT per \nborder \n(bounded by CT range-action limits \nand by the initial exchange itself)"]
-    E --> F["Apply max CT to the network\n"]
-    F --> G["Run RAO with max CT"]
-    G --> H{"Both borders secure\nwith max CT?"}
-    H -- no --> H1["Log warning: max CT cannot\nsecure the network"] --> Z
-    H -- yes --> I["Initialise search space with the two\nboundary points \n[0, max] per border"]
-    I --> J["Run Dichotomy (Bisection process)"]
+    D -- no --> E["Compute max CT<br/>per insecure border"]
+    E --> F["Apply max CT and<br/>run RAO"]
+    F --> H{"Both borders secure<br/>with max CT?"}
+    H -- no --> H1["Stop: max CT cannot<br/>secure the network"]
+    H1 --> Z
+    H -- yes --> I["Search space per border:<br/>[0, max CT]"]
+    I --> J["Run dichotomy"]
     J --> Z
 ```
 
@@ -47,54 +48,88 @@ volume that can physically be applied is computed. It is done taking into accoun
 - the absolute value of the initial exchange on that border. We cannot
   counter-trade more than the initial exchange that actually exists on any given border.
 
-A border that is already secure at CT = 0 keeps an upper bound of `0` (no CT is applied on that border). If either border is still
-insecure at its maximum CT, the process is stopped and it is reported that there is no volume of counter-trading, based on the provided limits/initial exchanges, that can secure the network.
+A border that is already secure at CT = 0 keeps an upper bound of `0` (no CT is applied on that 
+border). The maximum CT volumes are then applied together to the network and a RAO is run on both borders.
+
+If at least one border is still insecure with the maximum CT volume, the dichotomy is **not** launched.
 
 ### 2.3 Step 3: Dichotomy (bisecting down to the minimum):
 
-If the network is insecure with **no** CT applied and secure with the **maximum** CT volume(s) applied, both boundary points are taken as the feasible search-space to find the lowest CT amount(s) which would lead to the network's security. The dichotomy is executed as follows:
+If the network is insecure with **no** CT applied and secure with the **maximum** CT volume(s) applied, both boundary points are taken as the feasible search-space to find the lowest CT amount(s) which would lead to the network's security.
 
-1. At each dichotomy iteration, the CT volume to be activated on each SWE border is the midpoint between the CT volume associated with the lowest secure step and the CT volume associated with the highest insecure step:
-   $$
-   CT_b = \frac{CT_{b,\mathrm{secure}} + CT_{b,\mathrm{insecure}}}{2}
-   $$
-   where:
-    
-- $CT_b$: CT volume to be activated on border $b$;
-- $CT_{b,\mathrm{secure}}$: CT volume corresponding to the lowest secure step for border $b$;
-- $CT_{b,\mathrm{insecure}}$: CT volume associated to the highest insecure step for border $b$.
+At each dichotomy iteration, the CT volume to be activated on each SWE border $b$ is the midpoint between the CT volume of
+the lowest secure step and the CT volume of the highest insecure step for that border:
 
+$$\begin{equation}
+CT_b = \frac{CT_{b,secure} + CT_{b,insecure}}{2}
+\end{equation}$$
+
+where:
+
+- $CT_b$ is the CT volume to be activated on border $b$;
+- $CT_{b,secure}$ is the CT volume of the lowest secure step for border $b$;
+- $CT_{b,insecure}$ is the CT volume of the highest insecure step for border $b$.
+
+Each iteration runs as follows:
+
+1. Compute the CT volume of each border with the formula above. A border that has already converged keeps its lowest secure
+   CT volume while the other border's search space is bisected.
 2. Apply the CT volume(s) to the network.
 3. Run RAO in parallel on both borders for that network state.
-4. If both borders come back secure, this CT volume becomes the new best known secure solution, for each SWE border.
-5. Repeat above steps until both borders individually satisfy their exit condition (the max iteration limit or the precision threshold is reached).
+4. Update the bounds of each border. If the border is secure, the tried volume becomes its new 
+   lowest secure step, otherwise it becomes its new highest insecure step.
+5. If both borders come back secure, this pair of CT volumes becomes the new best known secure solution.
+6. Repeat until both borders satisfy their exit condition: the gap between their lowest secure and highest insecure steps is
+   below `precision`, or `max-iterations-by-border` is reached.
 
 ## 3. Configuration
 
-The CSA dichotomy consists of two Spring application properties:
+The CSA dichotomy is configured by two Spring application properties, under `dichotomy-parameters.index` in
+`csa-runner-app/src/main/resources/application.yml`:
 
-| Property | Description |
-|---|---|
-| `precision` | MW gap between the lowest secure and highest unsecure volumes below which a border is considered converged. |
-| `max-iterations-by-border` | Maximum number of RAOs allowed per border before the dichotomy is forced to stop and return the best secure result found. |
+| Property | Default | Description |
+|---|---|---|
+| `precision` | `10` | MW gap between the lowest secure and highest insecure volumes below which a border is considered converged. |
+| `max-iterations-by-border` | `10` | Maximum number of RAOs allowed per border before the dichotomy is forced to stop and return the best secure result found. The base-case and maximum-CT runs count towards this limit. |
 
-## 4. Example
+## 4. Examples
 
-The example here illustrates exactly the functioning of the SWE CSA dichotomy algorithm here. Consider a network state with:
+The examples here illustrate exactly the functioning of the SWE CSA dichotomy algorithm here. 
+
+### 4.1 CT can secure the network
+
+Consider a network state with:
 
 - Initial exchanges: PT->ES = 450 MW, FR->ES = 100 MW
 - CT range-action limits: `[-300, +300]` MW on both borders
-- `precision` = 3 MW, `maxDichotomiesByBorder` = 10
-- Base-case network state of both SWE borders is insecure. And CT volumes of at least 200 MW on the PT-ES and 4 MW on the PT-ES border can secure the network.
+- `precision` = 3 MW, `max-iterations-by-border` = 10
+- Both SWE borders are insecure in the base case, and the network becomes secure with at least 200 MW of CT on PT‑ES and
+  4 MW of CT on FR‑ES.
 
-Then, the dichotomy will run as follows:
+The maximum CT volumes are 300 MW on PT‑ES (bounded by the range-action limit) and 100 MW on FR‑ES (bounded by the initial
+exchange). The dichotomy then runs as follows:
 
-| Iteration | CT tried (PT‑ES, FR‑ES) | PT‑ES | FR‑ES | Optimal so far (PT‑ES, FR‑ES) |
+| Iteration | CT tried (PT‑ES, FR‑ES) | PT‑ES | FR‑ES | Best secure solution (PT‑ES, FR‑ES) |
 |---|---|---|---|---|
-| 0 (max CT) | (300, 100) | secure | secure | (300, 100) |
-| 1 | (150, 50) | unsecure | secure | (300, 100) *(unchanged)* |
+| Base case | (0, 0) | insecure | insecure | – |
+| Max CT | (300, 100) | secure | secure | **(300, 100)** |
+| 1 | (150, 50) | insecure | secure | (300, 100) *(unchanged)* |
 | 2 | (225, 25) | secure | secure | **(225, 25)** |
-| 3 | (187.5, 12.5) | unsecure | secure | (225, 25) *(unchanged)* |
+| 3 | (187.5, 12.5) | insecure | secure | (225, 25) *(unchanged)* |
 | 4 | (206.3, 6.3) | secure | secure | **(206.3, 6.3)** |
-| 5 | (196.9, 6.3) | unsecure | secure *(already converged)* | (206.3, 6.3) *(unchanged)* |
-| 6 | (201.6, 6.3) | secure | secure | **(201.6, 6.3)** |
+| 5 | (196.9, 3.1) | insecure | insecure | (206.3, 6.3) *(unchanged)* |
+| 6 | (201.6, 4.7) | secure | secure | **(201.6, 4.7)** — FR‑ES converged (gap 1.6 MW < 3 MW) |
+| 7 | (199.2, 4.7) | insecure | secure *(held at lowest secure value)* | (201.6, 4.7) *(unchanged)* — PT‑ES converged (gap 2.3 MW < 3 MW) |
+
+Both borders converged, so the dichotomy stops and returns **201.6 MW** of CT on PT‑ES and **4.7 MW** on FR‑ES.
+
+### 4.2 Maximum CT cannot secure the network
+
+Same network, but this time PT‑ES needs at least 350 MW of CT to become secure, which is above its maximum of 300 MW:
+
+| Iteration | CT tried (PT‑ES, FR‑ES) | PT‑ES | FR‑ES | Outcome |
+|---|---|---|---|---|
+| Base case | (0, 0) | insecure | insecure | – |
+| Max CT | (300, 100) | insecure | secure | Stop: no dichotomy |
+
+Since the largest CT volume cannot secure PT‑ES, no smaller volume can, so the dichotomy is not launched.
