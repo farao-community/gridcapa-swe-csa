@@ -1,11 +1,10 @@
 package com.farao_community.farao.swe_csa.app.dichotomy;
 
+import com.powsybl.iidm.network.Country;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.Map;
 
-import static com.farao_community.farao.swe_csa.app.dichotomy.DichotomyRunner.ES_FR;
-import static com.farao_community.farao.swe_csa.app.dichotomy.DichotomyRunner.ES_PT;
 import static java.lang.Math.signum;
 
 public class Index {
@@ -21,14 +20,14 @@ public class Index {
     private ParallelDichotomiesResult bestValidDichotomyStepResult;
     private int frEsDichotomyCount = 0;
     private int ptEsDichotomyCount = 0;
-    private final Map<String, Double> initialExchanges;
+    private final Map<String, Double> initialNetPositions;
 
-    public Index(double ptEsMinValue, double frEsMinValue, double precision, double maxDichotomiesByBorder, Map<String, Double> initialExchanges) {
+    public Index(double ptEsMinValue, double frEsMinValue, double precision, double maxDichotomiesByBorder, Map<String, Double> initialNetPositions) {
         this.ptEsMinValue = ptEsMinValue;
         this.frEsMinValue = frEsMinValue;
         this.precision = precision;
         this.maxDichotomiesByBorder = maxDichotomiesByBorder;
-        this.initialExchanges = initialExchanges;
+        this.initialNetPositions = initialNetPositions;
     }
 
     public Pair<Double, DichotomyStepResult> getFrEsHighestUnsecureStep() {
@@ -44,7 +43,7 @@ public class Index {
     }
 
     public Double getSignedFrEsLowestSecureStepValue() {
-        return -frEsLowestSecureStep.getLeft() * signum(initialExchanges.get(ES_FR));
+        return -frEsLowestSecureStep.getLeft() * signum(initialNetPositions.get(Country.FR.getName()));
     }
 
     public Pair<Double, DichotomyStepResult> getPtEsLowestSecureStep() {
@@ -52,7 +51,7 @@ public class Index {
     }
 
     public Double getSignedPtEsLowestSecureStepValue() {
-        return -ptEsLowestSecureStep.getLeft() * signum(initialExchanges.get(ES_PT));
+        return -ptEsLowestSecureStep.getLeft() * signum(initialNetPositions.get(Country.PT.getName()));
     }
 
     public boolean addPtEsDichotomyStepResult(double ptEsCtStepValue, DichotomyStepResult stepResult) {

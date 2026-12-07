@@ -1,7 +1,5 @@
 package com.farao_community.farao.swe_csa.app.rao_result;
 
-import com.powsybl.iidm.network.*;
-import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
@@ -10,13 +8,10 @@ import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.farao_community.farao.swe_csa.api.results.CounterTradeRangeActionResult;
 import com.farao_community.farao.swe_csa.api.results.CounterTradingResult;
-import com.powsybl.openrao.data.raoresult.io.json.RaoResultJsonImporter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,23 +33,23 @@ class RaoResultWithCounterTradeRangeActionsTest {
         Mockito.when(preventiveState.isPreventive()).thenReturn(true);
 
         Mockito.when(frEsCounterTradeRangeActionMock.getGroupId()).thenReturn(Optional.of("CT_FR_ES"));
-        Mockito.when(frEsCounterTradeRangeActionMock.getImportingCountry()).thenReturn(Country.ES);
-        Mockito.when(frEsCounterTradeRangeActionMock.getExportingCountry()).thenReturn(Country.FR);
+        Mockito.when(frEsCounterTradeRangeActionMock.getImportingArea()).thenReturn("ES");
+        Mockito.when(frEsCounterTradeRangeActionMock.getExportingArea()).thenReturn("FR");
         Mockito.when(frEsCounterTradeRangeActionMock.getInitialSetpoint()).thenReturn(0.);
 
         Mockito.when(esFrCounterTradeRangeActionMock.getGroupId()).thenReturn(Optional.of("CT_ES_FR"));
-        Mockito.when(esFrCounterTradeRangeActionMock.getImportingCountry()).thenReturn(Country.FR);
-        Mockito.when(esFrCounterTradeRangeActionMock.getExportingCountry()).thenReturn(Country.ES);
+        Mockito.when(esFrCounterTradeRangeActionMock.getImportingArea()).thenReturn("FR");
+        Mockito.when(esFrCounterTradeRangeActionMock.getExportingArea()).thenReturn("ES");
         Mockito.when(esFrCounterTradeRangeActionMock.getInitialSetpoint()).thenReturn(0.);
 
         Mockito.when(esPtCounterTradeRangeActionMock.getGroupId()).thenReturn(Optional.of("CT_ES_PT"));
-        Mockito.when(esPtCounterTradeRangeActionMock.getImportingCountry()).thenReturn(Country.PT);
-        Mockito.when(esPtCounterTradeRangeActionMock.getExportingCountry()).thenReturn(Country.ES);
+        Mockito.when(esPtCounterTradeRangeActionMock.getImportingArea()).thenReturn("PT");
+        Mockito.when(esPtCounterTradeRangeActionMock.getExportingArea()).thenReturn("ES");
         Mockito.when(esPtCounterTradeRangeActionMock.getInitialSetpoint()).thenReturn(0.);
 
         Mockito.when(ptEsCounterTradeRangeActionMock.getGroupId()).thenReturn(Optional.of("CT_PT_ES"));
-        Mockito.when(ptEsCounterTradeRangeActionMock.getImportingCountry()).thenReturn(Country.FR);
-        Mockito.when(ptEsCounterTradeRangeActionMock.getExportingCountry()).thenReturn(Country.ES);
+        Mockito.when(ptEsCounterTradeRangeActionMock.getImportingArea()).thenReturn("FR");
+        Mockito.when(ptEsCounterTradeRangeActionMock.getExportingArea()).thenReturn("ES");
         Mockito.when(ptEsCounterTradeRangeActionMock.getInitialSetpoint()).thenReturn(0.);
 
         CounterTradeRangeActionResult frEsCounterTradeRangeActionResult = new CounterTradeRangeActionResult("CT_FR_ES", 10.0, Arrays.asList("CNEC1", "CNEC2"));
@@ -71,40 +66,10 @@ class RaoResultWithCounterTradeRangeActionsTest {
         counterTradingResult = new CounterTradingResult(ctRasToResultsMap);
     }
 
-    private static Network getMockedNetwork() {
-        Network network = Mockito.mock(Network.class);
-        Identifiable ne = Mockito.mock(Identifiable.class);
-        Mockito.when(ne.getType()).thenReturn(IdentifiableType.SHUNT_COMPENSATOR);
-        Mockito.when(network.getIdentifiable("injection")).thenReturn(ne);
-        for (String lineId : List.of("ne1Id", "ne2Id", "ne3Id")) {
-            Branch l = Mockito.mock(Line.class);
-            Mockito.when(l.getId()).thenReturn(lineId);
-            Mockito.when(network.getIdentifiable(lineId)).thenReturn(l);
-        }
-        TwoWindingsTransformer twt = Mockito.mock(TwoWindingsTransformer.class);
-        PhaseTapChanger ptc = Mockito.mock(PhaseTapChanger.class);
-        Mockito.when(twt.getPhaseTapChanger()).thenReturn(ptc);
-        Map<Integer, PhaseTapChangerStep> steps = new HashMap<>();
-        for (int i = -5; i <= 5; i++) {
-            PhaseTapChangerStep step = Mockito.mock(PhaseTapChangerStep.class);
-            Mockito.when(step.getAlpha()).thenReturn(i * 0.5 + 1.5);
-            steps.put(i, step);
-        }
-        Mockito.when(ptc.getAllSteps()).thenReturn(steps);
-        Mockito.when(ptc.getTapPosition()).thenReturn(-3);
-        for (int i = 0; i <= 3; i++) {
-            Mockito.when(network.getTwoWindingsTransformer("pst" + (i == 0 ? "" : i))).thenReturn(twt);
-        }
-        return network;
-    }
-
     @Test
-    void testRaoResultWithCounterTrading() throws IOException {
-        InputStream raoResultFile = getClass().getResourceAsStream("/rao_result/rao-result-v1.7.json");
-        InputStream cracFile = getClass().getResourceAsStream("/rao_result/crac-for-rao-result-v1.7.json");
-
-        Crac crac = Crac.read("crac-for-rao-result-v1.7.json", cracFile, getMockedNetwork());
-        RaoResult raoResult = new RaoResultJsonImporter().importData(raoResultFile, crac);
+    void testRaoResultWithCounterTrading() {
+        RaoResult raoResult = Mockito.mock(RaoResult.class);
+        Mockito.when(raoResult.getComputationStatus()).thenReturn(ComputationStatus.DEFAULT);
 
         RaoResult raoResultWithCounterTrading = new RaoResultWithCounterTradeRangeActions(raoResult, counterTradingResult);
 
