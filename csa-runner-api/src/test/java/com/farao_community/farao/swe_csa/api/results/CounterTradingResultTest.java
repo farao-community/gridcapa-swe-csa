@@ -3,7 +3,6 @@ package com.farao_community.farao.swe_csa.api.results;
 import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
-import com.powsybl.iidm.network.Country;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -28,23 +27,23 @@ class CounterTradingResultTest {
         Mockito.when(preventiveState.isPreventive()).thenReturn(true);
 
         Mockito.when(frEsCounterTradeRangeActionMock.getGroupId()).thenReturn(Optional.of("CT_FR_ES"));
-        Mockito.when(frEsCounterTradeRangeActionMock.getImportingCountry()).thenReturn(Country.ES);
-        Mockito.when(frEsCounterTradeRangeActionMock.getExportingCountry()).thenReturn(Country.FR);
+        Mockito.when(frEsCounterTradeRangeActionMock.getImportingArea()).thenReturn("ES");
+        Mockito.when(frEsCounterTradeRangeActionMock.getExportingArea()).thenReturn("FR");
         Mockito.when(frEsCounterTradeRangeActionMock.getInitialSetpoint()).thenReturn(0.);
 
         Mockito.when(esFrCounterTradeRangeActionMock.getGroupId()).thenReturn(Optional.of("CT_ES_FR"));
-        Mockito.when(esFrCounterTradeRangeActionMock.getImportingCountry()).thenReturn(Country.FR);
-        Mockito.when(esFrCounterTradeRangeActionMock.getExportingCountry()).thenReturn(Country.ES);
+        Mockito.when(esFrCounterTradeRangeActionMock.getImportingArea()).thenReturn("FR");
+        Mockito.when(esFrCounterTradeRangeActionMock.getExportingArea()).thenReturn("ES");
         Mockito.when(esFrCounterTradeRangeActionMock.getInitialSetpoint()).thenReturn(0.);
 
         Mockito.when(esPtCounterTradeRangeActionMock.getGroupId()).thenReturn(Optional.of("CT_ES_PT"));
-        Mockito.when(esPtCounterTradeRangeActionMock.getImportingCountry()).thenReturn(Country.PT);
-        Mockito.when(esPtCounterTradeRangeActionMock.getExportingCountry()).thenReturn(Country.ES);
+        Mockito.when(esPtCounterTradeRangeActionMock.getImportingArea()).thenReturn("PT");
+        Mockito.when(esPtCounterTradeRangeActionMock.getExportingArea()).thenReturn("ES");
         Mockito.when(esPtCounterTradeRangeActionMock.getInitialSetpoint()).thenReturn(0.);
 
         Mockito.when(ptEsCounterTradeRangeActionMock.getGroupId()).thenReturn(Optional.of("CT_PT_ES"));
-        Mockito.when(ptEsCounterTradeRangeActionMock.getImportingCountry()).thenReturn(Country.FR);
-        Mockito.when(ptEsCounterTradeRangeActionMock.getExportingCountry()).thenReturn(Country.ES);
+        Mockito.when(ptEsCounterTradeRangeActionMock.getImportingArea()).thenReturn("FR");
+        Mockito.when(ptEsCounterTradeRangeActionMock.getExportingArea()).thenReturn("ES");
         Mockito.when(ptEsCounterTradeRangeActionMock.getInitialSetpoint()).thenReturn(0.);
 
         CounterTradeRangeActionResult frEsCounterTradeRangeActionResult = new CounterTradeRangeActionResult("CT_FR_ES", 10.0, Arrays.asList("CNEC1", "CNEC2"));

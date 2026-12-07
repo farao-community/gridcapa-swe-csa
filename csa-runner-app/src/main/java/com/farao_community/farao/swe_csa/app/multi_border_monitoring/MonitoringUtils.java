@@ -175,8 +175,8 @@ public final class MonitoringUtils {
             return network.getIdentifiable(generatorAction.getGeneratorId());
         } else if (ea instanceof LoadAction loadAction) {
             return network.getIdentifiable(loadAction.getLoadId());
-        } else if (ea instanceof DanglingLineAction danglingLineAction) {
-            return network.getIdentifiable(danglingLineAction.getDanglingLineId());
+        } else if (ea instanceof BoundaryLineAction boundaryLineAction) {
+            return network.getIdentifiable(boundaryLineAction.getBoundaryLineId());
         } else if (ea instanceof ShuntCompensatorPositionAction shuntCompensatorPositionAction) {
             return network.getIdentifiable(shuntCompensatorPositionAction.getShuntCompensatorId());
         } else {
@@ -187,12 +187,8 @@ public final class MonitoringUtils {
     public static boolean computeLoadFlow(Network network, String loadFlowProvider, LoadFlowParameters loadFlowParameters) {
         OpenRaoLoggerProvider.TECHNICAL_LOGS.info("Load-flow computation [start]");
         LoadFlowResult loadFlowResult = LoadFlow.find(loadFlowProvider).run(network, loadFlowParameters);
-        if (loadFlowResult.isFailed()) {
-            OpenRaoLoggerProvider.BUSINESS_WARNS.warn("LoadFlow error.");
-        }
-
         OpenRaoLoggerProvider.TECHNICAL_LOGS.info("Load-flow computation [end]");
-        return loadFlowResult.isFullyConverged();
+        return !loadFlowResult.isFailed();
     }
 
     public static Set<NetworkAction> getNetworkActionsAssociatedToCnec(State state, Crac crac, Cnec cnec, PhysicalParameter physicalParameter) {

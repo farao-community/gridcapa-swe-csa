@@ -4,6 +4,7 @@ import com.farao_community.farao.swe_csa.api.exception.CsaInternalException;
 import com.farao_community.farao.swe_csa.app.s3.S3ArtifactsAdapter;
 import com.farao_community.farao.swe_csa.app.utils.TmpFile;
 import com.powsybl.commons.datasource.MemDataSource;
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
@@ -57,7 +58,7 @@ public class FileExporter {
         String raoParametersFilePath = String.format("configurations/rao-parameters-%s",
                 HOURLY_NAME_FORMATTER.format(utcInstant).concat(".json"));
         try (var tmp = TmpFile.create("rao-params"); var os = tmp.getWriteStream()) {
-            JsonRaoParameters.write(raoParameters, os);
+            JsonRaoParameters.write(raoParameters, os, ReportNode.NO_OP);
             s3ArtifactsAdapter.uploadFile(raoParametersFilePath, tmp);
             return s3ArtifactsAdapter.generatePreSignedUrl(raoParametersFilePath);
         } catch (IOException e) {
