@@ -5,6 +5,8 @@ import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.Map;
 
+import static com.farao_community.farao.gridcapa_swe_commons.shift.SweNetworkShifter.ES_FR;
+import static com.farao_community.farao.gridcapa_swe_commons.shift.SweNetworkShifter.ES_PT;
 import static java.lang.Math.signum;
 
 public class Index {
@@ -103,10 +105,10 @@ public class Index {
     }
 
     public double getSignedPtEsValue(double ptEsCt) {
-        return -ptEsCt * signum(initialExchanges.get(ES_PT));
+        return -ptEsCt * signum(initialNetPositions.get(ES_PT));
     }
 
     public double getSignedFrEsValue(double frEsCt) {
-        return -frEsCt * signum(initialExchanges.get(ES_FR));
+        return -frEsCt * signum(initialNetPositions.get(ES_FR));
     }
 }
