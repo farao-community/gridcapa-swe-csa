@@ -60,7 +60,9 @@ public class ParallelDichotomiesRunner {
                 throw new CsaInternalException(csaTaskId, root.getMessage(), root);
             }
         } finally {
-            executor.shutdownNow();
+            // Do not use shutdownNow(): interrupting a border thread blocked in a synchronous AMQP RPC call
+            // can corrupt the shared RabbitMQ client
+            executor.shutdown();
         }
     }
 }
