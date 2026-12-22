@@ -7,6 +7,7 @@ import com.farao_community.farao.swe_csa.api.resource.CsaRequest;
 import com.farao_community.farao.swe_csa.app.FileExporter;
 import com.farao_community.farao.swe_csa.app.FileImporter;
 import com.farao_community.farao.swe_csa.app.s3.S3AdapterUtil;
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
@@ -14,6 +15,8 @@ import com.powsybl.openrao.data.crac.api.State;
 import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import java.net.URISyntaxException;
+import java.nio.file.Paths;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -22,9 +25,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import java.net.URISyntaxException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
@@ -46,8 +46,9 @@ class SweCsaRaoValidatorTest {
     RaoRunnerClient raoRunnerClient;
 
     @Test
-    void testGetBorderFlowCnecs() {
-        Network network = Network.read(getResource("/rao_inputs/network.xiidm"));
+    void testGetBorderFlowCnecs() throws URISyntaxException {
+        var path = Paths.get(getClass().getResource("/rao_inputs/network.xiidm").toURI());
+        Network network = Network.read(path);
         Crac crac = fileImporter.importCrac("taskId", Objects.requireNonNull(getClass().getResource("/rao_inputs/crac.json")).toString(), network);
 
         Set<FlowCnec> cnecsPtEs = SweCsaRaoValidator.getBorderFlowCnecs(crac, "PT-ES");
@@ -94,22 +95,14 @@ class SweCsaRaoValidatorTest {
     }
 
     @Test
-    void testValidateNetworkRaoFailureResponse() {
-        Network network = Network.read(getResource("/rao_inputs/network.xiidm"));
+    void testValidateNetworkRaoFailureResponse() throws URISyntaxException {
+        var path = Paths.get(getClass().getResource("/rao_inputs/network.xiidm").toURI());
+        Network network = Network.read(path);
         Crac crac = fileImporter.importCrac("taskId", Objects.requireNonNull(getClass().getResource("/rao_inputs/crac.json")).toString(), network);
 
         SweCsaRaoValidator sweCsaRaoValidator = new SweCsaRaoValidator(fileExporter, raoRunnerClient, LoggerFactory.getLogger(S3AdapterUtil.class));
         Mockito.when(raoRunnerClient.runRao(any())).thenReturn(new RaoFailureResponse.Builder().withId("id").withErrorMessage("errorMessage").build());
-        assertThrows(CsaInternalException.class, () -> sweCsaRaoValidator.validateNetworkForPortugueseBorder(network, crac, "", null, new RaoParameters(),
+        assertThrows(CsaInternalException.class, () -> sweCsaRaoValidator.validateNetworkForPortugueseBorder(network, crac, "", null, new RaoParameters(ReportNode.NO_OP),
             new CsaRequest("id", "2024-12-01T15:30:00Z", "", "", "", "", ""), "raoParametersUrl", new CounterTradingValues(0.0, 0.0)));
     }
-
-    private Path getResource(String res) {
-        try {
-            return Paths.get(getClass().getResource(res).toURI());
-        } catch (URISyntaxException e) {
-            throw new RuntimeException("Invalid resource", e);
-        }
-    }
-
 }

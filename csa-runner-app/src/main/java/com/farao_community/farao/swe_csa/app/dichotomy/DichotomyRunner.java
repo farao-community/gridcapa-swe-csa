@@ -21,6 +21,7 @@ import com.powsybl.glsk.commons.ZonalData;
 import com.powsybl.iidm.modification.scalable.Scalable;
 import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.rangeaction.CounterTradeRangeAction;
@@ -59,8 +60,8 @@ public class DichotomyRunner {
     private final Logger businessLogger;
     private final ParallelDichotomiesRunner parallelDichotomiesRunner;
 
-    static final String ES_FR = "ES_FR";
-    static final String ES_PT = "ES_PT";
+    private static final String ES_FR = "ES_FR";
+    private static final String ES_PT = "ES_PT";
 
     public DichotomyRunner(SweCsaRaoValidator sweCsaRaoValidator, FileImporter fileImporter, FileExporter fileExporter, InterruptionService interruptionService, StreamBridge streamBridge, S3ArtifactsAdapter s3ArtifactsAdapter, Logger businessLogger, ParallelDichotomiesRunner parallelDichotomiesRunner) {
         this.sweCsaRaoValidator = sweCsaRaoValidator;
@@ -160,7 +161,7 @@ public class DichotomyRunner {
                 return FinalResult.fromDichotomyStepResults(maxCtParallelDichotomiesResult.getPtEsResult(), maxCtParallelDichotomiesResult.getFrEsResult());
             } else {
                 businessLogger.info("Best case is unsecure, maximum counter-trading case is secure, launching dichotomy to find the optimal counter-trading values");
-                Index index = new Index(0, 0, indexPrecision, maxDichotomiesByBorder, initialExchanges);
+                Index index = new Index(0, 0, indexPrecision, maxDichotomiesByBorder, initialNetPositions);
 
                 index.addPtEsDichotomyStepResult(0, noCtParallelDichotomiesResult.getPtEsResult());
                 index.addPtEsDichotomyStepResult(ctPtEsUpperBound, maxCtParallelDichotomiesResult.getPtEsResult());
@@ -203,8 +204,8 @@ public class DichotomyRunner {
                 if (ptEsCtSecure && frEsCtSecure) {
                     index.setBestValidDichotomyStepResult(parallelDichotomiesResult);
                     // enhance rao result with monitoring result + CT values and send notification
-                    uploadFinalResult(cracPtEs, index, index.getBestValidDichotomyStepResult().getPtEsResult().getRaoResult(), ptEsRaoResultDestinationPath, "PT-ES");
-                    uploadFinalResult(cracFrEs, index, index.getBestValidDichotomyStepResult().getFrEsResult().getRaoResult(), frEsRaoResultDestinationPath, "FR-ES");
+                    uploadFinalResult(cracPtEs, index, ptEsCtStepResult.getRaoResult(), ptEsRaoResultDestinationPath, "PT-ES");
+                    uploadFinalResult(cracFrEs, index, frEsCtStepResult.getRaoResult(), frEsRaoResultDestinationPath, "FR-ES");
                     CsaResponse csaResponse = new CsaResponse(csaRequest.getId(), Status.STILL_RUNNING_SECURE.toString(), s3ArtifactsAdapter.generatePreSignedUrl(ptEsRaoResultDestinationPath), Status.STILL_RUNNING_SECURE.toString(), s3ArtifactsAdapter.generatePreSignedUrl(frEsRaoResultDestinationPath));
                     streamBridge.send(RESPONSE_BRIDGE_NAME, jsonApiConverter.toJsonMessage(csaResponse, CsaResponse.class));
                 }
@@ -284,7 +285,7 @@ public class DichotomyRunner {
 
     private CounterTradeRangeAction getCounterTradeRangeActionByCountries(Crac crac, Country exportingCountry, Country importingCountry) {
         for (CounterTradeRangeAction counterTradeRangeAction : crac.getCounterTradeRangeActions()) {
-            if (counterTradeRangeAction.getExportingCountry() == exportingCountry && counterTradeRangeAction.getImportingCountry() == importingCountry) {
+            if (counterTradeRangeAction.getExportingArea().equals(exportingCountry.toString()) && counterTradeRangeAction.getImportingArea().equals(importingCountry.toString())) {
                 return counterTradeRangeAction;
             }
         }
@@ -292,7 +293,7 @@ public class DichotomyRunner {
     }
 
     private String getNewVariantName(CounterTradingValues counterTradingValues) {
-        return String.format("Scaled-network-%s", counterTradingValues.print());
+        return String.format("network-ScaledBy-%s-MW", counterTradingValues.print());
     }
 
     public void setIndexPrecision(double indexPrecision) {
@@ -304,7 +305,7 @@ public class DichotomyRunner {
     }
 
     private RaoParameters loadRaoParameters(CsaRequest csaRequest) {
-        RaoParameters raoParameters = RaoParameters.load();
+        RaoParameters raoParameters = RaoParameters.load(ReportNode.NO_OP);
         if (csaRequest.getLoadFlowParametersUri() == null || csaRequest.getLoadFlowParametersUri().isEmpty()) {
             return raoParameters;
         }
@@ -318,7 +319,7 @@ public class DichotomyRunner {
 
         OpenRaoSearchTreeParameters searchTreeParameters = raoParameters.getExtension(OpenRaoSearchTreeParameters.class);
         if (searchTreeParameters == null) {
-            searchTreeParameters = new OpenRaoSearchTreeParameters();
+            searchTreeParameters = new OpenRaoSearchTreeParameters(ReportNode.NO_OP);
             raoParameters.addExtension(OpenRaoSearchTreeParameters.class, searchTreeParameters);
         }
 
